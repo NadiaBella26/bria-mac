@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self'" />
+    <title>BRIA</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="orb"></span>
+        <div>
+          <strong>BRIA</strong>
+          <span id="accountName" class="muted">Account</span>
+        </div>
+      </div>
+      <button id="openSite" class="ghost" type="button">Open BRIA</button>
+    </header>
+
+    <main>
+      <section>
+        <h2>Screen</h2>
+        <div class="row">
+          <button type="button" data-shot="screen">Whole screen</button>
+          <button type="button" data-shot="window">Pick a window</button>
+          <button type="button" data-shot="area">Pick an area</button>
+        </div>
+        <div class="row">
+          <button type="button" id="seeScreen" class="primary">See my screen</button>
+          <button type="button" id="shareToggle">Screen access: off</button>
+        </div>
+        <p class="hint" id="shotHint">A picture goes into the chat. A red dot shows while screen access is on.</p>
+      </section>
+
+      <section>
+        <h2>Voice</h2>
+        <div class="row">
+          <button type="button" id="voiceToggle" class="primary">Start voice mode</button>
+          <button type="button" id="voiceWarm">Get the offline voice</button>
+        </div>
+        <label class="field">
+          Voice speed <output id="rateValue">1.0x</output>
+          <input id="rate" type="range" min="0.6" max="1.8" step="0.1" value="1" />
+        </label>
+        <p class="hint" id="voiceState">Voice mode listens without tapping. Whisper runs on this Mac.</p>
+      </section>
+
+      <section>
+        <h2>Apps</h2>
+        <div class="row">
+          <select id="appList" aria-label="Open apps"></select>
+          <button type="button" id="quitApp">Quit</button>
+        </div>
+        <div class="row">
+          <select id="installList" aria-label="Installed apps"></select>
+          <button type="button" id="openApp">Open</button>
+        </div>
+        <p class="hint" id="appsHint">BRIA always says what she will do and waits for your yes.</p>
+      </section>
+
+      <section>
+        <h2>Mac settings</h2>
+        <label class="field">
+          Volume <output id="volValue">50%</output>
+          <input id="volume" type="range" min="0" max="100" step="5" value="50" />
+        </label>
+        <div class="row">
+          <button type="button" id="mute">Mute</button>
+          <button type="button" id="unmute">Unmute</button>
+        </div>
+        <div class="row">
+          <button type="button" data-bright="up">Brighter</button>
+          <button type="button" data-bright="down">Darker</button>
+          <button type="button" id="dark">Dark</button>
+          <button type="button" id="light">Light</button>
+        </div>
+        <div class="row">
+          <button type="button" id="wifiOn">Wi-Fi on</button>
+          <button type="button" id="wifiOff">Wi-Fi off</button>
+          <button type="button" id="focusOn">Do Not Disturb on</button>
+        </div>
+        <div class="row">
+          <input id="date" type="date" aria-label="Date" />
+          <input id="time" type="time" aria-label="Time" />
+          <button type="button" id="setDateTime">Set date and time</button>
+        </div>
+        <p class="hint">The Mac asks for the admin password in its own dialog. Type it there, never here.</p>
+      </section>
+
+      <section>
+        <h2>Reminders</h2>
+        <div class="row">
+          <input id="reminderText" type="text" placeholder="What should she remind you?" />
+        </div>
+        <div class="row">
+          <input id="reminderMinutes" type="number" min="1" max="1440" value="10" aria-label="Minutes" />
+          <button type="button" id="setReminder">Set</button>
+          <button type="button" id="testPing">Test the ping</button>
+        </div>
+        <ul id="reminders" class="list"></ul>
+      </section>
+
+      <section>
+        <h2>Permissions</h2>
+        <ul class="list" id="permissions"></ul>
+        <p class="hint">Mac permission is needed for each feature. BRIA asks when you first use it.</p>
+      </section>
+
+      <section>
+        <h2>Accounts</h2>
+        <ul class="list" id="accounts"></ul>
+        <div class="row">
+          <input id="newAccount" type="text" placeholder="Name, for example Sam" />
+          <button type="button" id="addAccount">Add</button>
+        </div>
+        <p class="hint">Each account has its own chats. They stay signed in on this Mac.</p>
+      </section>
+    </main>
+
+    <footer>
+      <span id="status" class="muted">Ready</span>
+      <button type="button" id="quit" class="ghost">Quit BRIA</button>
+    </footer>
+
+    <script src="panel.js"></script>
+  </body>
+</html>

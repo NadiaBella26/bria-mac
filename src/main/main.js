@@ -1,0 +1,97 @@
+'use strict';
+
+const { app, Menu, dialog, globalShortcut, shell } = require('electron');
+const site = require('./site');
+const panel = require('./panel');
+const tray = require('./tray');
+const ipc = require('./ipc');
+const reminders = require('./reminders');
+
+app.setName('BRIA');
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => site.show());
+  app.whenReady().then(boot).catch((error) => {
+    dialog.showErrorBox('BRIA could not start', String((error && error.message) || error));
+    app.quit();
+  });
+}
+
+function buildMenu() {
+  const template = [
+    {
+      label: 'BRIA',
+      submenu: [
+        { role: 'about', label: 'About BRIA' },
+        { type: 'separator' },
+        { label: 'Take a screenshot', accelerator: 'CommandOrControl+Shift+2', click: () => ipc.takeScreenshotFromShortcut('screen') },
+        { label: 'See my screen', click: () => ipc.takeScreenshotFromShortcut('screen') },
+        { label: 'Voice mode', click: () => panel.show() },
+        { type: 'separator' },
+        { role: 'hide', label: 'Hide BRIA' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        {
+          label: 'Quit BRIA',
+          accelerator: 'CommandOrControl+Q',
+          click: () => {
+            site.setQuitting(true);
+            app.quit();
+          },
+        },
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      role: 'windowMenu',
+    },
+    {
+      role: 'help',
+      submenu: [
+        { label: 'Open BRIA on the web', click: () => shell.openExternal(site.SITE_URL) },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function boot() {
+  app.setAboutPanelOptions({
+    applicationName: 'BRIA',
+    applicationVersion: app.getVersion(),
+    credits: 'BRIA for macOS. The same account as the web app.',
+  });
+
+  ipc.register();
+  site.create();
+  panel.create();
+  tray.create();
+  reminders.start();
+  buildMenu();
+
+  globalShortcut.register('CommandOrControl+Shift+B', () => panel.toggle());
+  globalShortcut.register('CommandOrControl+Shift+2', () => ipc.takeScreenshotFromShortcut('screen'));
+
+  app.on('activate', () => site.show());
+  app.on('before-quit', () => site.setQuitting(true));
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+
+  // The app lives in the menu bar. Closing the window hides it.
+  app.on('window-all-closed', () => {});
+}
