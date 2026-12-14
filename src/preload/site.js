@@ -23,7 +23,7 @@ function appName(input) {
 contextBridge.exposeInMainWorld('briaNative', {
   isMacApp: true,
   platform: 'macos',
-  version: '1.0.0',
+  version: '1.0.1',
   ready: true,
 
   // The names deploy 041 calls.
@@ -94,6 +94,28 @@ function pageFix() {
   if (synth && typeof synth.speak === 'function' && typeof native.queueSpeech === 'function') {
     let cancelWanted = false;
     let cancelTimer = null;
+    let lastText = '';
+    let lastAt = 0;
+
+    // Chromium can open with an empty voice list. The page holds its speech
+    // queue until a voice exists, so give it one. The Mac voice is chosen
+    // from the real list on this machine.
+    try {
+      const originalGetVoices = synth.getVoices.bind(synth);
+      synth.getVoices = function () {
+        const list = originalGetVoices();
+        if (list && list.length) return list;
+        return [{
+          name: 'BRIA system voice',
+          lang: navigator.language || 'en-US',
+          default: true,
+          localService: true,
+          voiceURI: 'bria-system',
+        }];
+      };
+    } catch {
+      /* the page still works without this */
+    }
 
     const estimate = (text, rate) => {
       const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
@@ -115,6 +137,16 @@ function pageFix() {
       cancelWanted = false;
       clearTimeout(cancelTimer);
       const text = String(utterance.text || '').trim();
+      const now = Date.now();
+      if (text && text === lastText && now - lastAt < 900) {
+        try {
+          if (utterance.onstart) utterance.onstart(new Event('start'));
+          if (utterance.onend) utterance.onend(new Event('end'));
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
       if (!text) {
         try {
           if (utterance.onend) utterance.onend(new Event('end'));
@@ -123,9 +155,13 @@ function pageFix() {
         }
         return;
       }
+      lastText = text;
+      lastAt = now;
       const rate = Number(utterance.rate) || 1;
-      const voice = utterance.voice && utterance.voice.name ? { voice: utterance.voice.name } : {};
-      Promise.resolve(native.queueSpeech(text, { rate: Math.round(rate * 180), ...voice })).catch(() => {});
+      const voiceName = utterance.voice && utterance.voice.name;
+      const voice = voiceName && voiceName !== 'BRIA system voice' ? { voice: voiceName } : {};
+      const lang = utterance.lang || (utterance.voice && utterance.voice.lang) || navigator.language || 'en-US';
+      Promise.resolve(native.queueSpeech(text, { rate: Math.round(rate * 180), lang, ...voice })).catch(() => {});
       try {
         if (utterance.onstart) utterance.onstart(new Event('start'));
       } catch {
@@ -142,34 +178,22 @@ function pageFix() {
     };
   }
 
-  // Errors and busy notices do not always go through the page voice.
-  const spoken = new Set();
-  const scan = (root) => {
-    if (!root || root.nodeType !== 1) return;
-    const nodes = [];
-    if (root.matches && root.matches('[role="alert"], [data-sonner-toast], [class*="toast"], [class*="error"]')) nodes.push(root);
-    if (root.querySelectorAll) {
-      for (const node of root.querySelectorAll('[role="alert"], [data-sonner-toast], [class*="toast"], [class*="error"]')) nodes.push(node);
-    }
-    for (const node of nodes) {
-      const text = String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
-      if (text.length < 4 || text.length > 500) continue;
-      if (spoken.has(text)) continue;
-      spoken.add(text);
-      if (spoken.size > 40) spoken.delete(spoken.values().next().value);
-      Promise.resolve(native.queueSpeech(text, { rate: 180 })).catch(() => {});
-    }
+  // Keep the reply panel readable in both themes. The text variables are
+  // the page's own, so buttons, badges and pictures keep their colors.
+  const readable = () => {
+    if (document.getElementById('bria-native-readable')) return;
+    const style = document.createElement('style');
+    style.id = 'bria-native-readable';
+    style.textContent = [
+      ':root{--ink:#140f21;--muted:#3d3356;}',
+      ':root.dark,.dark{--ink:#ffffff;--muted:#e4def2;}',
+      'main{color:var(--ink);}',
+      '.text-muted{color:var(--muted) !important;}',
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
   };
-  const watch = () => {
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) scan(node);
-      }
-    });
-    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true });
-  else watch();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', readable, { once: true });
+  else readable();
 }
 
 function installPageFixes() {
