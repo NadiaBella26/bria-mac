@@ -10,9 +10,13 @@ let sayProcess = null;
 let currentJob = null;
 let queue = [];
 let pumping = false;
-let voiceList = null;
+let voiceList = [];
+let voiceLoad = null;
 let transcriber = null;
 let loading = null;
+
+const PIECE_TIMEOUT_MS = 10000;
+const VOICE_WAIT_MS = 7000;
 
 const PREFERRED = [
   'Samantha',
@@ -43,38 +47,118 @@ function cleanText(value) {
     .trim();
 }
 
-function readVoices() {
-  if (voiceList) return Promise.resolve(voiceList);
-  return new Promise((resolve) => {
-    execFile('/usr/bin/say', ['-v', '?'], { timeout: 10000 }, (error, stdout) => {
-      const found = [];
-      for (const line of String(stdout || '').split('\n')) {
-        const match = line.match(/^(.+?)\s{2,}([A-Za-z][A-Za-z_-]*)\s{2,}/);
-        if (!match) continue;
-        const name = match[1].trim();
-        const lang = match[2].trim();
-        if (!name || NOVELTY.test(name)) continue;
-        found.push({ name, lang });
-      }
-      voiceList = found;
-      resolve(found);
-    });
-  });
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function locale(raw) {
+  const value = String(raw || '').replace('_', '-').trim();
+  const match = value.match(/^([a-zA-Z]{2,3})(?:-([a-zA-Z]{2}))?/);
+  if (!match) return { full: '', base: '' };
+  const base = match[1].toLowerCase();
+  return { full: match[2] ? base + '-' + match[2].toLowerCase() : base, base };
+}
+
+function parseVoices(stdout) {
+  const found = [];
+  for (const line of String(stdout || '').split('\n')) {
+    const match = line.match(/^(.+?)\s{2,}([a-zA-Z]{2,3}[_-][a-zA-Z]{2})\s{2,}/);
+    if (!match) continue;
+    const name = match[1].trim();
+    if (!name || NOVELTY.test(name)) continue;
+    const lang = locale(match[2]);
+    if (!lang.full) continue;
+    found.push({ name, lang: lang.full, base: lang.base });
+  }
+  return found;
+}
+
+/** Read the voice list once. An empty answer is not cached as final. */
+function readVoices() {
+  if (voiceList.length) return Promise.resolve(voiceList);
+  if (voiceLoad) return voiceLoad;
+  voiceLoad = new Promise((resolve) => {
+    execFile('/usr/bin/say', ['-v', '?'], { timeout: 9000 }, (error, stdout) => {
+      const found = parseVoices(stdout);
+      if (found.length) voiceList = found;
+      resolve(found);
+    });
+  }).finally(() => {
+    voiceLoad = null;
+  });
+  return voiceLoad;
+}
+
+/** Wait until the Mac gives its voice list, so the first piece is not lost. */
+async function waitForVoices(maxMs) {
+  const until = Date.now() + (Number(maxMs) || VOICE_WAIT_MS);
+  while (Date.now() < until) {
+    const list = await readVoices();
+    if (list.length) return list;
+    await wait(250);
+  }
+  return voiceList;
+}
+
+function nameMatches(actual, wanted) {
+  if (!actual || !wanted) return false;
+  if (actual === wanted) return true;
+  return actual.startsWith(wanted + ' (');
+}
+
+function preferredRank(name) {
+  for (let index = 0; index < PREFERRED.length; index += 1) {
+    if (nameMatches(name, PREFERRED[index])) return PREFERRED.length - index;
+  }
+  return 0;
+}
+
+function bestVoiceFor(requested) {
+  if (!voiceList.length) return '';
+  const wanted = locale(requested);
+  let pool = voiceList;
+
+  if (wanted.full) {
+    const exact = voiceList.filter((entry) => entry.lang === wanted.full);
+    if (exact.length) pool = exact;
+    else {
+      const sameBase = voiceList.filter((entry) => entry.base === wanted.base);
+      if (!sameBase.length) return '';
+      pool = sameBase;
+    }
+  }
+
+  const scored = pool
+    .map((entry, index) => {
+      let score = preferredRank(entry.name) * 10;
+      if (/\(enhanced\)|\(premium\)/i.test(entry.name)) score += 4;
+      if (/\(compact\)/i.test(entry.name)) score -= 2;
+      return { entry, score, index };
+    })
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+
+  return scored.length ? scored[0].entry.name : '';
+}
+
+/** The chosen voice, then the system default. No third voice. */
 function candidates(options) {
-  const wanted = String((options && options.voice) || '').trim();
+  if (options && options.test) return [null];
+  const wanted = options && options.voice;
+  const language = options && (options.lang || options.language);
+  const listed = voiceList;
   const spoken = [];
+
   const add = (voice) => {
     if (voice && !spoken.includes(voice)) spoken.push(voice);
   };
 
-  if (wanted && !NOVELTY.test(wanted) && (voiceList || []).some((voice) => voice.name === wanted)) add(wanted);
-  for (const name of PREFERRED) {
-    if ((voiceList || []).some((voice) => voice.name === name)) add(name);
-    if (spoken.length >= 3) break;
+  if (wanted && listed.some((entry) => nameMatches(entry.name, wanted))) {
+    const found = listed.find((entry) => nameMatches(entry.name, wanted));
+    const asked = locale(language);
+    if (!asked.base || found.base === asked.base) add(found.name);
   }
-  if (!spoken.length && voiceList && voiceList.length) add(voiceList[0].name);
+
+  add(bestVoiceFor(language));
   add(null);
   return spoken;
 }
@@ -83,16 +167,40 @@ function tempFile() {
   return path.join(app.getPath('temp'), 'bria-say-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '.txt');
 }
 
+function stopChild(child) {
+  if (!child) return;
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  setTimeout(() => {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      /* already gone */
+    }
+  }, 400);
+}
+
+/** One spoken piece, with a hard 10 second limit. */
 function runSay(text, voice, rate) {
   const file = tempFile();
   return new Promise((resolve) => {
     let done = false;
+    let timedOut = false;
+    let killTimer = null;
+    let watchdog = null;
     let stderr = '';
+    let child = null;
+
     const finish = (result) => {
       if (done) return;
       done = true;
+      if (watchdog) clearTimeout(watchdog);
+      if (killTimer) clearTimeout(killTimer);
       fs.unlink(file, () => {});
-      if (currentJob && currentJob.child) currentJob.child = null;
+      if (currentJob && currentJob.child === child) currentJob.child = null;
       resolve(result);
     };
 
@@ -102,7 +210,6 @@ function runSay(text, voice, rate) {
         const args = ['-r', String(rate)];
         if (voice) args.push('-v', voice);
         args.push('-f', file);
-        let child;
         try {
           child = spawn('/usr/bin/say', args, { stdio: ['ignore', 'ignore', 'pipe'] });
         } catch {
@@ -124,27 +231,62 @@ function runSay(text, voice, rate) {
             finish({ ok: false, cancelled: true, message: 'Stopped.' });
             return;
           }
+          if (timedOut) {
+            finish({ ok: false, timedOut: true, message: 'The Mac voice was too slow.' });
+            return;
+          }
           finish(
             code === 0
               ? { ok: true, voice: voice || 'system default', message: '' }
               : { ok: false, message: stderr.trim() || 'The Mac voice did not speak.' },
           );
         });
+
+        watchdog = setTimeout(() => {
+          timedOut = true;
+          stopChild(child);
+          killTimer = setTimeout(() => {
+            finish({ ok: false, timedOut: true, message: 'The Mac voice was too slow.' });
+          }, 1200);
+        }, PIECE_TIMEOUT_MS);
       })
       .catch(() => finish({ ok: false, message: 'The Mac voice did not start.' }));
   });
 }
 
+/**
+ * One piece: try the chosen voice, retry once with the system default.
+ * A piece that is still stuck at 10 seconds is skipped, so the next
+ * sentence is not held back.
+ */
 async function speakOne(text, options) {
-  await readVoices();
   const rate = clampRate(options && options.rate);
-  let last = null;
-  for (const voice of candidates(options)) {
-    if (currentJob && currentJob.cancelled) return { ok: false, cancelled: true, message: 'Stopped.' };
-    const result = await runSay(text, voice, rate);
-    if (result.ok) return result;
-    last = result;
+
+  if (options && options.test) {
+    const plain = await runSay(text, null, rate);
+    if (plain.ok || plain.cancelled) return plain;
+    const list = await waitForVoices(2000);
+    if (list.length) {
+      const second = await runSay(text, bestVoiceFor((options && (options.lang || options.language)) || 'en-US'), rate);
+      if (second.ok || second.cancelled) return second;
+    }
+    return plain;
   }
+
+  await waitForVoices(VOICE_WAIT_MS);
+  const list = candidates(options);
+  let last = null;
+
+  for (let index = 0; index < Math.min(2, list.length); index += 1) {
+    if (currentJob && currentJob.cancelled) return { ok: false, cancelled: true, message: 'Stopped.' };
+    const result = await runSay(text, list[index], rate);
+    if (result.ok) return result;
+    if (result.cancelled) return result;
+    last = result;
+    // A voice that hangs is skipped at 10 seconds. Do not wait 20 seconds.
+    if (result.timedOut) break;
+  }
+
   return last || { ok: false, message: 'The Mac voice did not speak. Turn up the volume, then try again.' };
 }
 
@@ -175,13 +317,19 @@ function add(text, options) {
 }
 
 /**
- * speak(text) stops the current line and speaks this one.
- * speak(text, { queue: true }) adds it after the current line, so a long
- * answer is read in full and never cut off.
+ * speak(text) stops the current reply and speaks this one.
+ * speak(text, { queue: true }) adds one piece after the current piece, in
+ * the order the page gives it.
  */
 function speak(text, options) {
   const clean = cleanText(text);
   if (!clean) return Promise.resolve({ ok: false, message: 'There is nothing to say.' });
+
+  if (options && options.test) {
+    stop();
+    return speakOne(clean, { ...options, test: true });
+  }
+
   if (options && options.queue) return add(clean, options);
   stop();
   return add(clean, options);
@@ -193,28 +341,15 @@ function stop() {
   }
   if (currentJob) {
     currentJob.cancelled = true;
-    const child = currentJob.child;
-    if (child) {
-      try {
-        child.kill();
-      } catch {
-        /* already gone */
-      }
-    }
+    stopChild(currentJob.child);
   }
-  if (sayProcess) {
-    try {
-      sayProcess.kill();
-    } catch {
-      /* already gone */
-    }
-    sayProcess = null;
-  }
+  stopChild(sayProcess);
+  sayProcess = null;
   return { ok: true };
 }
 
 function voices() {
-  return readVoices().then((list) => list.map((voice) => voice.name));
+  return waitForVoices(VOICE_WAIT_MS).then((list) => list.map((voice) => voice.name));
 }
 
 /* ------------------------------------------------------------------ */
