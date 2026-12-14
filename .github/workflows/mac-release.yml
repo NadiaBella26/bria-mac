@@ -1,13 +1,16 @@
-name: Build BRIA for macOS
+name: Build and Release BRIA for macOS
 
 on:
   workflow_dispatch:
   push:
     tags:
-      - "v*"
+      - "v1.0.1"
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  release:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,12 +19,19 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run check
-      - run: npm run dist:mac
+      - name: Build and publish the release
+        run: npx electron-builder --mac --arm64 --x64 --publish always
         env:
+          GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      - uses: actions/upload-artifact@v4
+      - name: Set the release name and make it public
+        run: gh release edit v1.0.1 --title "BRIA v1.0.1" --draft=false
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Keep the files as a workflow artifact too
+        uses: actions/upload-artifact@v4
         with:
-          name: BRIA-mac
+          name: BRIA-1.0.1
           path: |
             release/*.dmg
             release/*.zip
