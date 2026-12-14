@@ -43,7 +43,18 @@ $('shareToggle').addEventListener('click', async (event) => {
 /* Voice                                                             */
 /* ---------------------------------------------------------------- */
 
-const MIC_GAIN = 2.7;
+const DEFAULT_GAIN = 2.7;
+
+function savedGain() {
+  try {
+    const value = Number(localStorage.getItem('bria-mic-gain'));
+    if (Number.isFinite(value) && value >= 1 && value <= 5) return value;
+  } catch {
+    /* use the default */
+  }
+  return DEFAULT_GAIN;
+}
+
 const voice = {
   on: false,
   ctx: null,
@@ -58,6 +69,7 @@ const voice = {
   lastVoice: 0,
   pauseUntil: 0,
   rate: 1,
+  micGain: savedGain(),
   level: 0,
   peak: 0,
   meterFrame: 0,
@@ -66,6 +78,19 @@ const voice = {
 $('rate').addEventListener('input', (event) => {
   voice.rate = Number(event.target.value);
   $('rateValue').textContent = voice.rate.toFixed(1) + 'x';
+});
+
+$('micGain').value = String(voice.micGain);
+$('gainValue').textContent = voice.micGain.toFixed(1) + 'x';
+$('micGain').addEventListener('input', (event) => {
+  voice.micGain = Number(event.target.value);
+  $('gainValue').textContent = voice.micGain.toFixed(1) + 'x';
+  if (voice.gain) voice.gain.gain.value = voice.micGain;
+  try {
+    localStorage.setItem('bria-mic-gain', String(voice.micGain));
+  } catch {
+    /* the slider still works for this run */
+  }
 });
 
 function stopVoice() {
@@ -185,7 +210,7 @@ $('voiceToggle').addEventListener('click', async () => {
     voice.ctx = new AudioContext({ sampleRate: 16000 });
     voice.source = voice.ctx.createMediaStreamSource(voice.stream);
     voice.gain = voice.ctx.createGain();
-    voice.gain.gain.value = MIC_GAIN;
+    voice.gain.gain.value = voice.micGain;
     voice.compressor = voice.ctx.createDynamicsCompressor();
     voice.compressor.threshold.value = -10;
     voice.compressor.knee.value = 12;
@@ -225,7 +250,7 @@ $('voiceToggle').addEventListener('click', async () => {
     voice.on = true;
     $('voiceToggle').textContent = 'Stop voice mode';
     $('voiceToggle').classList.add('on');
-    setHint('voiceState', 'Listening. Soft voices get a 2.7x boost. No tapping needed.');
+    setHint('voiceState', 'Listening. The sensitivity slider sets the boost. No tapping needed.');
     say('Listening.');
     drawMeter();
   } catch {
@@ -235,7 +260,7 @@ $('voiceToggle').addEventListener('click', async () => {
 
 $('testVoice').addEventListener('click', async () => {
   say('Testing the voice...');
-  const result = await window.bria.speak('This is BRIA. My voice is ready.', { rate: Math.round(180 * voice.rate) });
+  const result = await window.bria.speak('This is BRIA. My voice is ready.', { rate: Math.round(180 * voice.rate), test: true });
   say(result.ok ? 'The test line played. If you did not hear it, turn up the Mac volume.' : (result.message || 'The voice did not play.'));
 });
 
