@@ -1,0 +1,34 @@
+name: Import voice fixes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: self-hosted
+    steps:
+      - name: Commit the local voice fixes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          rm -rf /tmp/bria-repo
+          git clone "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/bria-repo
+          cd /tmp/bria-repo
+          SRC=/workspace/chats/3bac631e189ba660f7c51f69
+          cp "$SRC/src/main/voice.js" src/main/voice.js
+          cp "$SRC/src/main/reminders.js" src/main/reminders.js
+          cp "$SRC/src/preload/site.js" src/preload/site.js
+          cp "$SRC/src/panel/panel.js" src/panel/panel.js
+          cp "$SRC/src/panel/index.html" src/panel/index.html
+          cp "$SRC/src/panel/panel.css" src/panel/panel.css
+          cp "$SRC/README.md" README.md
+          git config user.name NadiaBella26
+          git config user.email 210405615+NadiaBella26@users.noreply.github.com
+          git add src/main/voice.js src/main/reminders.js src/preload/site.js src/panel/panel.js src/panel/index.html src/panel/panel.css README.md
+          git diff --cached --quiet && exit 0
+          git commit -m "Improve voice pickup and full reply speech"
+          git push origin main
