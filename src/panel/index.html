@@ -39,11 +39,17 @@
           <button type="button" id="voiceToggle" class="primary">Start voice mode</button>
           <button type="button" id="voiceWarm">Get the offline voice</button>
         </div>
+        <div class="row">
+          <button type="button" id="testVoice">Test the voice</button>
+        </div>
         <label class="field">
           Voice speed <output id="rateValue">1.0x</output>
           <input id="rate" type="range" min="0.6" max="1.8" step="0.1" value="1" />
         </label>
-        <p class="hint" id="voiceState">Voice mode listens without tapping. Whisper runs on this Mac.</p>
+        <div class="meter" id="micMeter" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="micLevel"></span>
+        </div>
+        <p class="hint" id="voiceState">Voice mode listens without tapping. Soft voices get a 2.7x boost. Whisper runs on this Mac.</p>
       </section>
 
       <section>

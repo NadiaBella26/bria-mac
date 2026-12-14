@@ -5,6 +5,7 @@ const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { reminderDelay } = require('./util');
+const voice = require('./voice');
 
 const timers = new Map();
 let items = [];
@@ -48,11 +49,8 @@ function ring(item) {
   } catch {
     /* ignore */
   }
-  try {
-    execFile('/usr/bin/say', ['-r', '180', item.text || title], { timeout: 60000 }, () => {});
-  } catch {
-    /* ignore */
-  }
+  // Read the whole reminder, with the same voice fallback as every reply.
+  voice.speak(item.text || title, { queue: true, rate: 180 }).catch(() => {});
 }
 
 function arm(item) {

@@ -43,17 +43,24 @@ $('shareToggle').addEventListener('click', async (event) => {
 /* Voice                                                             */
 /* ---------------------------------------------------------------- */
 
+const MIC_GAIN = 2.7;
 const voice = {
   on: false,
   ctx: null,
   stream: null,
   node: null,
   source: null,
+  gain: null,
+  compressor: null,
+  silent: null,
   chunks: [],
   voiced: false,
   lastVoice: 0,
   pauseUntil: 0,
   rate: 1,
+  level: 0,
+  peak: 0,
+  meterFrame: 0,
 };
 
 $('rate').addEventListener('input', (event) => {
@@ -72,9 +79,10 @@ function stopVoice() {
     }
     voice.node.onaudioprocess = null;
   }
-  if (voice.source) {
+  for (const node of [voice.source, voice.gain, voice.compressor, voice.silent]) {
+    if (!node) continue;
     try {
-      voice.source.disconnect();
+      node.disconnect();
     } catch {
       /* ignore */
     }
@@ -85,10 +93,19 @@ function stopVoice() {
   if (voice.ctx) {
     voice.ctx.close().catch(() => {});
   }
+  if (voice.meterFrame) cancelAnimationFrame(voice.meterFrame);
   voice.node = null;
   voice.source = null;
+  voice.gain = null;
+  voice.compressor = null;
+  voice.silent = null;
   voice.stream = null;
   voice.ctx = null;
+  voice.level = 0;
+  voice.peak = 0;
+  voice.meterFrame = 0;
+  $('micLevel').style.width = '0%';
+  $('micMeter').setAttribute('aria-valuenow', '0');
   $('voiceToggle').textContent = 'Start voice mode';
   $('voiceToggle').classList.remove('on');
   setHint('voiceState', 'Voice mode is off.');
@@ -99,17 +116,17 @@ function collect(level) {
   if (!voice.on) return;
   if (Date.now() < voice.pauseUntil) return;
   const now = Date.now();
-  if (level > 0.013) {
+  if (level > 0.006) {
     voice.voiced = true;
     voice.lastVoice = now;
   }
   if (!voice.voiced) return;
-  if (now - voice.lastVoice < 950) return;
+  if (now - voice.lastVoice < 800) return;
   const chunks = voice.chunks.slice();
   voice.chunks = [];
   voice.voiced = false;
   const seconds = chunks.reduce((sum, chunk) => sum + chunk.length, 0) / 16000;
-  if (seconds < 0.55) return;
+  if (seconds < 0.4) return;
   send(chunks);
 }
 
@@ -132,6 +149,14 @@ async function send(chunks) {
   }
 }
 
+function drawMeter() {
+  if (!voice.on) return;
+  const percent = Math.max(0, Math.min(100, Math.round(Math.sqrt(voice.level) * 150)));
+  $('micLevel').style.width = percent + '%';
+  $('micMeter').setAttribute('aria-valuenow', String(percent));
+  voice.meterFrame = requestAnimationFrame(drawMeter);
+}
+
 $('voiceToggle').addEventListener('click', async () => {
   if (voice.on) {
     stopVoice();
@@ -146,31 +171,72 @@ $('voiceToggle').addEventListener('click', async () => {
   }
   try {
     voice.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        googAutoGainControl: true,
+        googAutoGainControl2: true,
+        googNoiseSuppression: true,
+        googHighpassFilter: false,
+      },
     });
     voice.ctx = new AudioContext({ sampleRate: 16000 });
     voice.source = voice.ctx.createMediaStreamSource(voice.stream);
+    voice.gain = voice.ctx.createGain();
+    voice.gain.gain.value = MIC_GAIN;
+    voice.compressor = voice.ctx.createDynamicsCompressor();
+    voice.compressor.threshold.value = -10;
+    voice.compressor.knee.value = 12;
+    voice.compressor.ratio.value = 6;
+    voice.compressor.attack.value = 0.003;
+    voice.compressor.release.value = 0.25;
     voice.node = voice.ctx.createScriptProcessor(4096, 1, 1);
+    voice.silent = voice.ctx.createGain();
+    voice.silent.gain.value = 0;
     voice.chunks = [];
     voice.voiced = false;
+    voice.level = 0;
+    voice.peak = 0;
+    voice.pauseUntil = 0;
     voice.node.onaudioprocess = (event) => {
-      const data = event.inputBuffer.getChannelData(0);
-      voice.chunks.push(new Float32Array(data));
-      if (voice.chunks.length > 240) voice.chunks.shift();
+      const raw = event.inputBuffer.getChannelData(0);
+      const data = new Float32Array(raw.length);
       let sum = 0;
-      for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
-      collect(Math.sqrt(sum / data.length));
+      let peak = 0;
+      for (let i = 0; i < raw.length; i += 1) {
+        const value = Math.max(-1, Math.min(1, raw[i]));
+        data[i] = value;
+        sum += value * value;
+        if (Math.abs(value) > peak) peak = Math.abs(value);
+      }
+      voice.chunks.push(data);
+      if (voice.chunks.length > 240) voice.chunks.shift();
+      voice.level = Math.sqrt(sum / data.length);
+      voice.peak = peak;
+      collect(voice.level);
     };
-    voice.source.connect(voice.node);
-    voice.node.connect(voice.ctx.destination);
+    voice.source.connect(voice.gain);
+    voice.gain.connect(voice.compressor);
+    voice.compressor.connect(voice.node);
+    voice.node.connect(voice.silent);
+    voice.silent.connect(voice.ctx.destination);
     voice.on = true;
     $('voiceToggle').textContent = 'Stop voice mode';
     $('voiceToggle').classList.add('on');
-    setHint('voiceState', 'Listening. Speak, then wait a moment. No tapping needed.');
+    setHint('voiceState', 'Listening. Soft voices get a 2.7x boost. No tapping needed.');
     say('Listening.');
+    drawMeter();
   } catch {
     say('The microphone did not start. Check the permission.');
   }
+});
+
+$('testVoice').addEventListener('click', async () => {
+  say('Testing the voice...');
+  const result = await window.bria.speak('This is BRIA. My voice is ready.', { rate: Math.round(180 * voice.rate) });
+  say(result.ok ? 'The test line played. If you did not hear it, turn up the Mac volume.' : (result.message || 'The voice did not play.'));
 });
 
 $('voiceWarm').addEventListener('click', async () => {

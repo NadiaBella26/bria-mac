@@ -1,6 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 /**
  * The Mac side of the app. The page is unchanged: these helpers only add
@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('briaNative', {
   installedApps: () => ipcRenderer.invoke('apps:installed'),
   changeSystem: (request) => ipcRenderer.invoke('system:change', request),
   speak: (text, options) => ipcRenderer.invoke('voice:speak', { text, ...(options || {}) }),
+  queueSpeech: (text, options) => ipcRenderer.invoke('voice:speak', { text, ...(options || {}), queue: true }),
   stopSpeaking: () => ipcRenderer.invoke('voice:stop'),
   notify: (payload) => ipcRenderer.invoke('notice:show', payload),
   setReminder: (request) => ipcRenderer.invoke('reminder:set', request),
@@ -47,6 +48,140 @@ contextBridge.exposeInMainWorld('briaNative', {
   sendMessage: (text) => ipcRenderer.invoke('chat:send', text),
   openPanel: () => ipcRenderer.invoke('chat:focus'),
 });
+
+/* ------------------------------------------------------------------ */
+/* Page fixes. They run before the page script and keep the page's     */
+/* own voice calls, but send the sound to the Mac voice.               */
+/* ------------------------------------------------------------------ */
+
+function pageFix() {
+  if (window.__briaVoiceFix) return;
+  window.__briaVoiceFix = true;
+
+  const native = window.briaNative;
+  if (!native) return;
+
+  // A soft voice should be picked up by the page microphone too.
+  try {
+    const media = navigator.mediaDevices;
+    if (media && typeof media.getUserMedia === 'function') {
+      const original = media.getUserMedia.bind(media);
+      media.getUserMedia = function (constraints) {
+        const asked = constraints && typeof constraints === 'object' ? constraints : {};
+        if (!asked.audio) return original(asked);
+        const audio = typeof asked.audio === 'object' ? asked.audio : {};
+        return original({
+          ...asked,
+          audio: {
+            ...audio,
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            googAutoGainControl: true,
+            googAutoGainControl2: true,
+            googNoiseSuppression: true,
+            googHighpassFilter: false,
+          },
+        });
+      };
+    }
+  } catch {
+    /* the page still works without this */
+  }
+
+  const synth = window.speechSynthesis;
+  if (synth && typeof synth.speak === 'function' && typeof native.queueSpeech === 'function') {
+    let cancelWanted = false;
+    let cancelTimer = null;
+
+    const estimate = (text, rate) => {
+      const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+      return Math.max(650, Math.min(60000, (words / (2.7 * Math.max(0.5, rate))) * 1000 + 400));
+    };
+
+    // A cancel just before a new sentence is part of normal playback.
+    // Only a cancel with no new sentence is a real stop.
+    synth.cancel = function () {
+      cancelWanted = true;
+      clearTimeout(cancelTimer);
+      cancelTimer = setTimeout(() => {
+        if (cancelWanted) native.stopSpeaking();
+      }, 80);
+    };
+
+    synth.speak = function (utterance) {
+      if (!utterance) return;
+      cancelWanted = false;
+      clearTimeout(cancelTimer);
+      const text = String(utterance.text || '').trim();
+      if (!text) {
+        try {
+          if (utterance.onend) utterance.onend(new Event('end'));
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+      const rate = Number(utterance.rate) || 1;
+      const voice = utterance.voice && utterance.voice.name ? { voice: utterance.voice.name } : {};
+      Promise.resolve(native.queueSpeech(text, { rate: Math.round(rate * 180), ...voice })).catch(() => {});
+      try {
+        if (utterance.onstart) utterance.onstart(new Event('start'));
+      } catch {
+        /* ignore */
+      }
+      const wait = estimate(text, rate);
+      setTimeout(() => {
+        try {
+          if (utterance.onend) utterance.onend(new Event('end'));
+        } catch {
+          /* ignore */
+        }
+      }, wait);
+    };
+  }
+
+  // Errors and busy notices do not always go through the page voice.
+  const spoken = new Set();
+  const scan = (root) => {
+    if (!root || root.nodeType !== 1) return;
+    const nodes = [];
+    if (root.matches && root.matches('[role="alert"], [data-sonner-toast], [class*="toast"], [class*="error"]')) nodes.push(root);
+    if (root.querySelectorAll) {
+      for (const node of root.querySelectorAll('[role="alert"], [data-sonner-toast], [class*="toast"], [class*="error"]')) nodes.push(node);
+    }
+    for (const node of nodes) {
+      const text = String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.length < 4 || text.length > 500) continue;
+      if (spoken.has(text)) continue;
+      spoken.add(text);
+      if (spoken.size > 40) spoken.delete(spoken.values().next().value);
+      Promise.resolve(native.queueSpeech(text, { rate: 180 })).catch(() => {});
+    }
+  };
+  const watch = () => {
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) scan(node);
+      }
+    });
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true });
+  else watch();
+}
+
+function installPageFixes() {
+  try {
+    const run = webFrame.executeJavaScript('(' + pageFix.toString() + ')();', true);
+    if (run && typeof run.catch === 'function') run.catch(() => {});
+  } catch {
+    /* the page still works without the voice bridge */
+  }
+}
+
+installPageFixes();
 
 /* ------------------------------------------------------------------ */
 /* Page helpers. They run in the page, but the page code does not      */

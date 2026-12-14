@@ -58,6 +58,10 @@ Screen recording on macOS 15 and later may ask again from time to time. That is 
 
 Listening uses Whisper, on this Mac. The first use downloads the model once (about 150 MB). After that, voice works offline. Speaking uses the Mac voice, which also works offline. Her answers still need the internet, because chats live on your account.
 
+The microphone gives a soft voice a 2.7x boost. Auto gain control turns a whisper up and keeps a loud voice from clipping. The panel shows a live mic level, so you can see that a small voice is picked up. Use **Test the voice** in the panel to hear a short line.
+
+Every answer is read in full. The Mac voice keeps a queue, so a long answer is not cut off. If the chosen voice fails, the app tries another installed voice, then the system default voice.
+
 ## Several people, one Mac
 
 Press **Accounts → Add**. Each name gets its own sign-in and its own chats. Two people can stay signed in at the same time.
