@@ -1,7 +1,7 @@
 {
   "name": "bria-mac",
   "productName": "BRIA",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "BRIA for macOS. The same account, chats, files and memory as the BRIA web app, plus the Mac things a web page cannot do.",
   "private": true,
   "license": "UNLICENSED",
@@ -10,9 +10,11 @@
   "scripts": {
     "start": "electron .",
     "check": "node scripts/check.js",
-    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never"
+    "camelrun:check": "node scripts/camelrun-check.js",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish always"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@huggingface/transformers": "^4.3.2"
   },
   "devDependencies": {
@@ -34,6 +36,14 @@
       "!**/node_modules/onnxruntime-node/bin/**/linux*/**",
       "!**/node_modules/onnxruntime-node/bin/**/win32*/**"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "NadiaBella26",
+        "repo": "bria-mac",
+        "releaseType": "release"
+      }
+    ],
     "asar": true,
     "asarUnpack": [
       "node_modules/onnxruntime-node/**",
@@ -50,11 +60,17 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ],
       "extendInfo": {
@@ -67,8 +83,17 @@
     "dmg": {
       "title": "BRIA",
       "contents": [
-        { "x": 140, "y": 200, "type": "file" },
-        { "x": 400, "y": 200, "type": "link", "path": "/Applications" }
+        {
+          "x": 140,
+          "y": 200,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
     }
   }

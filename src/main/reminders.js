@@ -85,7 +85,7 @@ function set(request) {
   const item = {
     id: 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     due: Date.now() + delay,
-    text: String((request && request.text) || '').slice(0, 200) || 'Time is up.',
+    text: String((request && request.text) || '').replace(/\s+/g, ' ').trim() || 'Time is up.',
     kind: ['timer', 'alarm', 'reminder'].includes(request && request.kind) ? request.kind : 'reminder',
   };
   items.push(item);
