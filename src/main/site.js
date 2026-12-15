@@ -11,6 +11,7 @@ let win = null;
 let accounts = null;
 let account = null;
 let quitting = false;
+const preparedSessions = new Set();
 
 function accountsFile() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -47,6 +48,8 @@ function partitionFor(id) {
 
 function prepareSession(partition) {
   const ses = session.fromPartition(partition);
+  if (preparedSessions.has(partition)) return ses;
+  preparedSessions.add(partition);
   const allowed = new Set(['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     const url = String((details && details.requestingUrl) || (contents && contents.getURL()) || '');
@@ -55,6 +58,12 @@ function prepareSession(partition) {
   ses.setPermissionCheckHandler((contents, permission, origin) => {
     const url = String(origin || (contents && contents.getURL()) || '');
     return url.startsWith(SITE_ORIGIN) && allowed.has(permission);
+  });
+  // Always ask the server for a fresh copy. No old page or script.
+  ses.webRequest.onBeforeSendHeaders({ urls: [SITE_ORIGIN + '/*'] }, (details, callback) => {
+    details.requestHeaders['Cache-Control'] = 'no-cache';
+    details.requestHeaders['Pragma'] = 'no-cache';
+    callback({ requestHeaders: details.requestHeaders });
   });
   return ses;
 }
@@ -71,7 +80,7 @@ function create() {
   destroy();
   const self = current();
   const partition = partitionFor(self.id);
-  prepareSession(partition);
+  const ses = prepareSession(partition);
 
   win = new BrowserWindow({
     width: 1200,
@@ -131,9 +140,21 @@ function create() {
     win.loadFile(path.join(__dirname, '..', 'panel', 'offline.html')).catch(() => {});
   });
 
-  win.loadURL(SITE_URL).catch(() => {
-    win.loadFile(path.join(__dirname, '..', 'panel', 'offline.html')).catch(() => {});
-  });
+  // Clear the HTTP cache and the service worker cache on every launch,
+  // so a new web fix reaches the app without a reinstall.
+  const target = win;
+  Promise.resolve()
+    .then(() => ses.clearCache())
+    .then(() => ses.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] }))
+    .catch(() => {})
+    .then(() => {
+      if (win !== target || target.isDestroyed()) return;
+      return target.loadURL(SITE_URL, { extraHeaders: 'Cache-Control: no-cache\nPragma: no-cache\n' });
+    })
+    .catch(() => {
+      if (win !== target || target.isDestroyed()) return;
+      target.loadFile(path.join(__dirname, '..', 'panel', 'offline.html')).catch(() => {});
+    });
 
   return win;
 }
