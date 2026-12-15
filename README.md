@@ -23,7 +23,7 @@ The web app is not changed by this app. The bridge only adds `window.briaNative`
 
 ## Install on a Mac
 
-1. Open `BRIA-1.0.1.dmg`.
+1. Open `BRIA-1.0.2.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
@@ -62,6 +62,8 @@ Listening uses Whisper, on this Mac. The first use downloads the model once (abo
 The microphone gives a soft voice a boost. The **Mic sensitivity** slider sets it from 1x to 5x, and the default is 2.7x. Auto gain control turns a whisper up and keeps a loud voice from clipping. The panel shows a live mic level, so you can see that a small voice is picked up. Use **Test the voice** in the panel to hear a short line.
 
 Every answer is read once, in order, from the first sentence to the last. The Mac voice waits for the voice list, picks the best installed voice for the language, and keeps a queue, so a long answer is not cut off. Each piece gets one try and one retry. A piece that is still stuck after 10 seconds is skipped so the next sentence can play.
+
+On each launch the app clears its page and service worker cache, so the newest BRIA web page loads without a reinstall. While the Mac voice speaks, the microphone is closed. The page microphone and the panel voice mode pause, then the panel listens again when the voice finishes.
 
 ## Several people, one Mac
 
