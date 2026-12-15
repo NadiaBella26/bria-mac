@@ -57,6 +57,9 @@ function savedGain() {
 
 const voice = {
   on: false,
+  starting: false,
+  pausedForSpeech: false,
+  nativeSpeaking: false,
   ctx: null,
   stream: null,
   node: null,
@@ -93,7 +96,7 @@ $('micGain').addEventListener('input', (event) => {
   }
 });
 
-function stopVoice() {
+function teardownVoice() {
   voice.on = false;
   voice.chunks = [];
   if (voice.node) {
@@ -131,6 +134,20 @@ function stopVoice() {
   voice.meterFrame = 0;
   $('micLevel').style.width = '0%';
   $('micMeter').setAttribute('aria-valuenow', '0');
+}
+
+function setListening(on) {
+  try {
+    if (window.bria.setListening) window.bria.setListening(Boolean(on));
+  } catch {
+    /* ignore */
+  }
+}
+
+function stopVoice() {
+  voice.pausedForSpeech = false;
+  teardownVoice();
+  setListening(false);
   $('voiceToggle').textContent = 'Start voice mode';
   $('voiceToggle').classList.remove('on');
   setHint('voiceState', 'Voice mode is off.');
@@ -182,20 +199,31 @@ function drawMeter() {
   voice.meterFrame = requestAnimationFrame(drawMeter);
 }
 
-$('voiceToggle').addEventListener('click', async () => {
-  if (voice.on) {
-    stopVoice();
-    return;
-  }
-  say('Starting the microphone...');
-  const allowed = await window.bria.permissions.askMicrophone();
-  if (!allowed.ok) {
-    say('Turn on the microphone for BRIA in System Settings.');
-    await window.bria.permissions.open('microphone');
-    return;
-  }
+async function startVoice() {
+  if (voice.on || voice.starting) return;
+  voice.starting = true;
   try {
-    voice.stream = await navigator.mediaDevices.getUserMedia({
+    if (voice.nativeSpeaking) {
+      voice.pausedForSpeech = true;
+      setHint('voiceState', 'Paused while BRIA speaks.');
+      return;
+    }
+    say('Starting the microphone...');
+    const allowed = await window.bria.permissions.askMicrophone();
+    if (!allowed || !allowed.ok) {
+      voice.pausedForSpeech = false;
+      say('Turn on the microphone for BRIA in System Settings.');
+      await window.bria.permissions.open('microphone');
+      return;
+    }
+    if (voice.on) return;
+    if (voice.nativeSpeaking) {
+      voice.pausedForSpeech = true;
+      setHint('voiceState', 'Paused while BRIA speaks.');
+      return;
+    }
+    teardownVoice();
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         channelCount: 1,
         echoCancellation: true,
@@ -207,6 +235,14 @@ $('voiceToggle').addEventListener('click', async () => {
         googHighpassFilter: false,
       },
     });
+    voice.stream = stream;
+    if (voice.nativeSpeaking) {
+      voice.pausedForSpeech = true;
+      teardownVoice();
+      setListening(false);
+      setHint('voiceState', 'Paused while BRIA speaks.');
+      return;
+    }
     voice.ctx = new AudioContext({ sampleRate: 16000 });
     voice.source = voice.ctx.createMediaStreamSource(voice.stream);
     voice.gain = voice.ctx.createGain();
@@ -248,15 +284,58 @@ $('voiceToggle').addEventListener('click', async () => {
     voice.node.connect(voice.silent);
     voice.silent.connect(voice.ctx.destination);
     voice.on = true;
+    voice.pausedForSpeech = false;
+    setListening(true);
     $('voiceToggle').textContent = 'Stop voice mode';
     $('voiceToggle').classList.add('on');
     setHint('voiceState', 'Listening. The sensitivity slider sets the boost. No tapping needed.');
     say('Listening.');
     drawMeter();
   } catch {
+    teardownVoice();
+    voice.pausedForSpeech = false;
+    setListening(false);
     say('The microphone did not start. Check the permission.');
+  } finally {
+    voice.starting = false;
   }
+}
+
+$('voiceToggle').addEventListener('click', async () => {
+  if (voice.on) {
+    stopVoice();
+    return;
+  }
+  if (voice.starting) return;
+  if (voice.pausedForSpeech && voice.nativeSpeaking) {
+    stopVoice();
+    return;
+  }
+  await startVoice();
 });
+
+// Close the microphone while the Mac voice speaks. Reopen it when the voice
+// finishes if voice mode was on.
+if (window.bria.onSpeaking) {
+  window.bria.onSpeaking((speaking) => {
+    voice.nativeSpeaking = Boolean(speaking);
+    if (voice.nativeSpeaking) {
+      if (voice.on || voice.starting) {
+        voice.pausedForSpeech = true;
+        teardownVoice();
+        setListening(false);
+        $('voiceToggle').textContent = 'Start voice mode';
+        $('voiceToggle').classList.remove('on');
+        setHint('voiceState', 'Paused while BRIA speaks.');
+      }
+      return;
+    }
+    if (voice.pausedForSpeech) {
+      voice.pausedForSpeech = false;
+      startVoice();
+    }
+  });
+}
 
 $('testVoice').addEventListener('click', async () => {
   say('Testing the voice...');
