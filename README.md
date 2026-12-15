@@ -17,12 +17,13 @@ It adds the things a web page cannot do: screen pictures, control of other apps,
 | Timers | `src/main/reminders.js` | Timers, alarms and reminders that ring in the background |
 | Panel | `src/panel/` | The small window from the menu bar |
 | Page bridge | `src/preload/site.js` | Puts the picture into the chat, types the spoken words, watches for her answer |
+| Agent room | `src/main/camelrun.js` | Durable sessions with the Claude Managed Agents API, on the server side only |
 
 The web app is not changed by this app. The bridge only adds `window.briaNative` inside the app.
 
 ## Install on a Mac
 
-1. Open `BRIA-1.0.0.dmg`.
+1. Open `BRIA-1.0.1.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
@@ -58,9 +59,9 @@ Screen recording on macOS 15 and later may ask again from time to time. That is 
 
 Listening uses Whisper, on this Mac. The first use downloads the model once (about 150 MB). After that, voice works offline. Speaking uses the Mac voice, which also works offline. Her answers still need the internet, because chats live on your account.
 
-The microphone gives a soft voice a 2.7x boost. Auto gain control turns a whisper up and keeps a loud voice from clipping. The panel shows a live mic level, so you can see that a small voice is picked up. Use **Test the voice** in the panel to hear a short line.
+The microphone gives a soft voice a boost. The **Mic sensitivity** slider sets it from 1x to 5x, and the default is 2.7x. Auto gain control turns a whisper up and keeps a loud voice from clipping. The panel shows a live mic level, so you can see that a small voice is picked up. Use **Test the voice** in the panel to hear a short line.
 
-Every answer is read in full. The Mac voice keeps a queue, so a long answer is not cut off. If the chosen voice fails, the app tries another installed voice, then the system default voice.
+Every answer is read once, in order, from the first sentence to the last. The Mac voice waits for the voice list, picks the best installed voice for the language, and keeps a queue, so a long answer is not cut off. Each piece gets one try and one retry. A piece that is still stuck after 10 seconds is skipped so the next sentence can play.
 
 ## Several people, one Mac
 
@@ -81,19 +82,33 @@ The app adds `window.briaNative` before the page scripts run. The chat calls:
 
 Every call answers with `{ ok, message }`. `ok` is always a boolean. A refusal or a missing permission gives one short sentence, no code. The older names `takeScreenshot`, `kind`, `level`, `mode` and `on` still work.
 
+## Durable agent room (server side)
+
+`src/main/camelrun.js` runs in the main process only. It makes a cloud environment, an agent and a session, sends a message, and needs the agent's reply plus an idle end of turn with no error. A follow-up is the same call on the same session id.
+
+The address is `https://run.camelai.com/anthropic`. It has **no `/v1`** at the end, because the SDK adds the path. The beta is `managed-agents-2026-04-01`.
+
+The key comes from the environment, under `CAMELRUN_API_KEY`. It is never sent to the page, never printed and never stored in a result. `.env.example` declares it empty.
+
+```
+CAMELRUN_API_KEY=... npm run camelrun:check
+```
+
+The check makes a session, needs a reply to the first message, then sends a follow-up in the same session and needs a reply there too. It prints the session id and both stop reasons. It exits non-zero on the first failure.
+
 ## Build it yourself
 
 Run this on a **Mac**. Apple's packaging tools do not exist on Windows or Linux.
 
 ```
-npm ci
+npm install
 npm run check
 npm run dist:mac
 ```
 
 The result is in `release/`. You can also run `npm start` to try it before packaging.
 
-There is a GitHub Actions workflow in `.github/workflows/mac-release.yml` that builds the app on a free macOS runner.
+There is a GitHub Actions workflow in `.github/workflows/mac-release.yml` that builds the app on a free macOS runner and publishes the GitHub Release.
 
 ## Honest limits
 
