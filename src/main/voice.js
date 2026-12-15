@@ -1,6 +1,6 @@
 'use strict';
 
-const { app } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -14,6 +14,8 @@ let voiceList = [];
 let voiceLoad = null;
 let transcriber = null;
 let loading = null;
+let testBusy = false;
+let speakingAnnounced = false;
 
 const PIECE_TIMEOUT_MS = 10000;
 const VOICE_WAIT_MS = 7000;
@@ -49,6 +51,23 @@ function cleanText(value) {
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Tell the app windows when the Mac voice is active, so every mic closes. */
+function announceSpeaking(active) {
+  if (speakingAnnounced === active) return;
+  speakingAnnounced = active;
+  for (const win of BrowserWindow.getAllWindows()) {
+    try {
+      if (!win.isDestroyed()) win.webContents.send('native:speaking', active);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function syncSpeaking() {
+  announceSpeaking(Boolean(pumping || currentJob || testBusy || queue.length));
 }
 
 function locale(raw) {
@@ -293,17 +312,23 @@ async function speakOne(text, options) {
 function pump() {
   if (pumping) return;
   pumping = true;
+  syncSpeaking();
   (async () => {
     while (queue.length) {
       const job = queue.shift();
       currentJob = job;
+      syncSpeaking();
       const result = await speakOne(job.text, job.options);
       if (currentJob === job) currentJob = null;
       job.resolve(result);
+      syncSpeaking();
     }
     pumping = false;
+    syncSpeaking();
   })().catch(() => {
     pumping = false;
+    currentJob = null;
+    syncSpeaking();
   });
 }
 
@@ -327,7 +352,12 @@ function speak(text, options) {
 
   if (options && options.test) {
     stop();
-    return speakOne(clean, { ...options, test: true });
+    testBusy = true;
+    syncSpeaking();
+    return speakOne(clean, { ...options, test: true }).finally(() => {
+      testBusy = false;
+      syncSpeaking();
+    });
   }
 
   if (options && options.queue) return add(clean, options);
