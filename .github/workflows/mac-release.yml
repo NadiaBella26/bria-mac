@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - "v1.0.1"
+      - "v1.0.2"
 
 permissions:
   contents: write
@@ -19,8 +19,8 @@ jobs:
           node-version: "22"
       - name: Create the release first
         run: |
-          gh release view v1.0.1 >/dev/null 2>&1 || gh release create v1.0.1 --title "BRIA v1.0.1" --notes "BRIA for macOS 1.0.1." --target "${{ github.sha }}"
-          gh release edit v1.0.1 --title "BRIA v1.0.1" --draft=false
+          gh release view v1.0.2 >/dev/null 2>&1 || gh release create v1.0.2 --title "BRIA v1.0.2" --notes "BRIA for macOS 1.0.2." --target "${{ github.sha }}"
+          gh release edit v1.0.2 --title "BRIA v1.0.2" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npm install --no-audit --no-fund
@@ -31,13 +31,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Keep the release name and make it public
-        run: gh release edit v1.0.1 --title "BRIA v1.0.1" --draft=false
+        run: gh release edit v1.0.2 --title "BRIA v1.0.2" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Keep the files as a workflow artifact too
         uses: actions/upload-artifact@v4
         with:
-          name: BRIA-1.0.1
+          name: BRIA-1.0.2
           path: |
             release/*.dmg
             release/*.zip
