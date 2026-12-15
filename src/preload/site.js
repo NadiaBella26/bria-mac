@@ -23,7 +23,7 @@ function appName(input) {
 contextBridge.exposeInMainWorld('briaNative', {
   isMacApp: true,
   platform: 'macos',
-  version: '1.0.1',
+  version: '1.0.2',
   ready: true,
 
   // The names deploy 041 calls.
@@ -61,7 +61,21 @@ function pageFix() {
   const native = window.briaNative;
   if (!native) return;
 
-  // A soft voice should be picked up by the page microphone too.
+  // A soft voice should be picked up by the page microphone too. Keep the
+  // open streams and recognizers so the Mac voice can close every mic while
+  // it speaks, then the page reopens the mic on its own.
+  const streams = new Set();
+  const recognitions = new Set();
+  let nativeSpeaking = false;
+
+  const stopTracks = (stream) => {
+    try {
+      stream.getTracks().forEach((track) => track.stop());
+    } catch {
+      /* ignore */
+    }
+  };
+
   try {
     const media = navigator.mediaDevices;
     if (media && typeof media.getUserMedia === 'function') {
@@ -83,12 +97,70 @@ function pageFix() {
             googNoiseSuppression: true,
             googHighpassFilter: false,
           },
+        }).then((stream) => {
+          if (nativeSpeaking) {
+            stopTracks(stream);
+            return stream;
+          }
+          streams.add(stream);
+          stream.getTracks().forEach((track) => {
+            track.addEventListener('ended', () => streams.delete(stream), { once: true });
+          });
+          return stream;
         });
       };
     }
   } catch {
     /* the page still works without this */
   }
+
+  // Speech recognition opens the microphone too. Keep track of it so the
+  // Mac voice can close it while it speaks.
+  for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) {
+    try {
+      const Original = window[name];
+      if (typeof Original !== 'function') continue;
+      const Wrapped = function (...args) {
+        const recognition = new Original(...args);
+        recognitions.add(recognition);
+        const forget = () => recognitions.delete(recognition);
+        recognition.addEventListener('end', forget);
+        recognition.addEventListener('error', forget);
+        if (nativeSpeaking) {
+          try {
+            recognition.abort();
+          } catch {
+            /* ignore */
+          }
+          forget();
+        }
+        return recognition;
+      };
+      Wrapped.prototype = Original.prototype;
+      window[name] = Wrapped;
+    } catch {
+      /* the page still works without this */
+    }
+  }
+
+  window.__briaNativeSpeaking = function (active) {
+    nativeSpeaking = Boolean(active);
+    if (!nativeSpeaking) return;
+    for (const stream of Array.from(streams)) stopTracks(stream);
+    streams.clear();
+    for (const recognition of Array.from(recognitions)) {
+      try {
+        recognition.abort();
+      } catch {
+        try {
+          recognition.stop();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    recognitions.clear();
+  };
 
   const synth = window.speechSynthesis;
   if (synth && typeof synth.speak === 'function' && typeof native.queueSpeech === 'function') {
@@ -116,11 +188,6 @@ function pageFix() {
     } catch {
       /* the page still works without this */
     }
-
-    const estimate = (text, rate) => {
-      const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
-      return Math.max(650, Math.min(60000, (words / (2.7 * Math.max(0.5, rate))) * 1000 + 400));
-    };
 
     // A cancel just before a new sentence is part of normal playback.
     // Only a cancel with no new sentence is a real stop.
@@ -161,20 +228,24 @@ function pageFix() {
       const voiceName = utterance.voice && utterance.voice.name;
       const voice = voiceName && voiceName !== 'BRIA system voice' ? { voice: voiceName } : {};
       const lang = utterance.lang || (utterance.voice && utterance.voice.lang) || navigator.language || 'en-US';
-      Promise.resolve(native.queueSpeech(text, { rate: Math.round(rate * 180), lang, ...voice })).catch(() => {});
       try {
         if (utterance.onstart) utterance.onstart(new Event('start'));
       } catch {
         /* ignore */
       }
-      const wait = estimate(text, rate);
-      setTimeout(() => {
+      // End the page utterance only when the Mac voice really finishes.
+      // Then the page keeps its microphone closed for the whole reply.
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
         try {
           if (utterance.onend) utterance.onend(new Event('end'));
         } catch {
           /* ignore */
         }
-      }, wait);
+      };
+      Promise.resolve(native.queueSpeech(text, { rate: Math.round(rate * 180), lang, ...voice })).then(finish, finish);
     };
   }
 
@@ -206,6 +277,19 @@ function installPageFixes() {
 }
 
 installPageFixes();
+
+// Close the page microphone while the Mac voice speaks.
+ipcRenderer.on('native:speaking', (event, active) => {
+  try {
+    const run = webFrame.executeJavaScript(
+      'window.__briaNativeSpeaking && window.__briaNativeSpeaking(' + (active ? 'true' : 'false') + ');',
+      true,
+    );
+    if (run && typeof run.catch === 'function') run.catch(() => {});
+  } catch {
+    /* the page still works without this */
+  }
+});
 
 /* ------------------------------------------------------------------ */
 /* Page helpers. They run in the page, but the page code does not      */
