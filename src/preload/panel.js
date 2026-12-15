@@ -10,7 +10,7 @@ const on = (channel, handler) => {
 };
 
 contextBridge.exposeInMainWorld('bria', {
-  version: '1.0.1',
+  version: '1.0.2',
 
   screenshot: (mode) => call('shot:take', mode),
   seeScreen: () => call('shot:see'),
@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('bria', {
 
   openSite: () => call('site:show'),
   hidePanel: () => call('panel:hide'),
+  setListening: (listening) => ipcRenderer.send('panel:listening', Boolean(listening)),
+  onSpeaking: (handler) => on('native:speaking', handler),
   quitBria: () => ipcRenderer.send('app:quit'),
   copyImage: (dataUrl) => call('clipboard:image', dataUrl),
   onAction: (handler) => on('native:action', handler),
