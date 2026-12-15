@@ -4,6 +4,15 @@ const { BrowserWindow, screen } = require('electron');
 const path = require('node:path');
 
 let win = null;
+let listening = false;
+
+function setListening(value) {
+  listening = Boolean(value);
+}
+
+function isListening() {
+  return listening;
+}
 
 function create() {
   if (win && !win.isDestroyed()) return win;
@@ -37,6 +46,7 @@ function create() {
   });
   win.on('closed', () => {
     win = null;
+    listening = false;
   });
   return win;
 }
@@ -67,12 +77,22 @@ function hide() {
 }
 
 function toggle(bounds) {
-  if (win && !win.isDestroyed() && win.isVisible()) hide();
-  else show(bounds);
+  if (win && !win.isDestroyed() && win.isVisible()) {
+    // A voice listener is already running. Bring it to the front and do not
+    // hide it or open a second one.
+    if (listening) {
+      win.show();
+      win.focus();
+      return;
+    }
+    hide();
+    return;
+  }
+  show(bounds);
 }
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
-module.exports = { create, show, hide, toggle, send };
+module.exports = { create, show, hide, toggle, send, setListening, isListening };
