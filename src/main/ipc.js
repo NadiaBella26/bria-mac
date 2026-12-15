@@ -199,6 +199,9 @@ function register() {
   });
 
   /* Window and app */
+  ipcMain.on('panel:listening', (event, listening) => {
+    require('./panel').setListening(Boolean(listening));
+  });
   handle('panel:hide', () => {
     require('./panel').hide();
     return { ok: true };
