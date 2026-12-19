@@ -81,7 +81,7 @@ async function boot() {
   app.setAboutPanelOptions({
     applicationName: 'BRIA',
     applicationVersion: app.getVersion(),
-    credits: 'BRIA for macOS. The same account as the web app.\nWhat\'s new in 1.0.5: new Christmas logo, and the new "Update me" button.',
+    credits: 'BRIA for macOS. The same account as the web app.\nWhat\'s new in 1.0.6: the update check now works. When a new version is out, BRIA shows an "Update me" button in the app panel and in About BRIA. Tap it to get the new version.',
     iconPath: iconPath(),
   });
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(iconPath());
