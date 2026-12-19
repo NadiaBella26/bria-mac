@@ -23,7 +23,7 @@ function appName(input) {
 contextBridge.exposeInMainWorld('briaNative', {
   isMacApp: true,
   platform: 'macos',
-  version: '1.0.2',
+  version: '1.0.3',
   ready: true,
 
   // The names deploy 041 calls.
