@@ -108,14 +108,14 @@ assert.strictEqual(util.compareVersions('1.0.10', '1.0.9'), 1);
 assert.strictEqual(util.compareVersions('1.0.4', '1.0.5'), -1);
 assert.strictEqual(util.compareVersions('bad', '1.0.5'), 0);
 const releaseAssets = [
-  { name: 'BRIA-1.0.5-arm64.dmg' },
-  { name: 'BRIA-1.0.5.dmg' },
-  { name: 'BRIA-1.0.5-arm64.dmg.blockmap' },
-  { name: 'BRIA-1.0.5-mac.zip' },
+  { name: 'BRIA-1.0.6-arm64.dmg' },
+  { name: 'BRIA-1.0.6.dmg' },
+  { name: 'BRIA-1.0.6-arm64.dmg.blockmap' },
+  { name: 'BRIA-1.0.6-mac.zip' },
 ];
-assert.strictEqual(util.pickDmg(releaseAssets, 'arm64'), 'BRIA-1.0.5-arm64.dmg');
-assert.strictEqual(util.pickDmg(releaseAssets, 'x64'), 'BRIA-1.0.5.dmg');
-assert.strictEqual(util.pickDmg([{ name: 'BRIA-1.0.5.dmg' }], 'arm64'), '');
+assert.strictEqual(util.pickDmg(releaseAssets, 'arm64'), 'BRIA-1.0.6-arm64.dmg');
+assert.strictEqual(util.pickDmg(releaseAssets, 'x64'), 'BRIA-1.0.6.dmg');
+assert.strictEqual(util.pickDmg([{ name: 'BRIA-1.0.6.dmg' }], 'arm64'), '');
 assert.strictEqual(util.pickDmg([], 'x64'), '');
 
 const bridge = require(path.join(root, 'src', 'main', 'bridge.js'));

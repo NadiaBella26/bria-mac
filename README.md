@@ -23,10 +23,9 @@ It adds the things a web page cannot do: screen pictures, control of other apps,
 
 The web app is not changed by this app. The bridge only adds `window.briaNative` inside the app.
 
-## What's new in 1.0.5
+## What's new in 1.0.6
 
-- New Christmas logo.
-- The new **Update me** button.
+The update check now works. When a new version is out, BRIA shows an **Update me** button in the app panel and in About BRIA. Tap it to get the new version.
 
 ## Updates
 
@@ -40,7 +39,7 @@ The same two calls, `checkUpdate()` and `openUpdate()`, are also on `window.bria
 
 ## Install on a Mac
 
-1. Open `BRIA-1.0.5.dmg`.
+1. Open `BRIA-1.0.6.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
@@ -132,7 +131,7 @@ There is a GitHub Actions workflow in `.github/workflows/mac-release.yml` that b
 ## Honest limits
 
 - The app is **not notarized**. The one-step "Open Anyway" is needed once. A paid Apple account fixes this.
-- **Updates are not automatic.** The **Update me** button opens the DMG download in the browser. You still open the file and drag BRIA to Applications. Each new build may ask for permissions again. The check uses the public GitHub releases API, so the repository must be public for the app to read the release list.
+- **Updates are not automatic.** The **Update me** button opens the DMG download in the browser. You still open the file and drag BRIA to Applications. Each new build may ask for permissions again. The check uses the public GitHub releases API. The repository is public, so the app can read the release list.
 - **Screen pictures** need Screen Recording. macOS gives no other way.
 - **Brightness** changes in steps, not exact percent, because macOS has no free command for an exact level.
 - **Do Not Disturb** depends on the Control Center menu of your macOS version. If the Mac says no, BRIA says so plainly.
