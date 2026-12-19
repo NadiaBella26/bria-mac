@@ -1,7 +1,7 @@
 {
   "name": "bria-mac",
   "productName": "BRIA",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "BRIA for macOS. The same account, chats, files and memory as the BRIA web app, plus the Mac things a web page cannot do.",
   "private": true,
   "license": "UNLICENSED",
@@ -32,6 +32,7 @@
     "files": [
       "src/**/*",
       "build/icon.png",
+      "build/icon.icns",
       "package.json",
       "!**/node_modules/onnxruntime-node/bin/**/linux*/**",
       "!**/node_modules/onnxruntime-node/bin/**/win32*/**"
@@ -51,7 +52,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "icon": "build/icon.png",
+      "icon": "build/icon.icns",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "identity": null,
@@ -82,6 +83,7 @@
     },
     "dmg": {
       "title": "BRIA",
+      "icon": "build/icon.icns",
       "contents": [
         {
           "x": 140,

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - "v1.0.2"
+      - "v1.0.3"
 
 permissions:
   contents: write
@@ -19,10 +19,14 @@ jobs:
           node-version: "22"
       - name: Create the release first
         run: |
-          gh release view v1.0.2 >/dev/null 2>&1 || gh release create v1.0.2 --title "BRIA v1.0.2" --notes "BRIA for macOS 1.0.2." --target "${{ github.sha }}"
-          gh release edit v1.0.2 --title "BRIA v1.0.2" --draft=false
+          gh release view v1.0.3 >/dev/null 2>&1 || gh release create v1.0.3 --title "BRIA v1.0.3" --notes "BRIA for macOS 1.0.3." --target "${{ github.sha }}"
+          gh release edit v1.0.3 --title "BRIA v1.0.3" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Make the BRIA icon files
+        run: |
+          python3 -m pip install --quiet --user pillow
+          python3 scripts/make-icon.py
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - name: Build and publish the release
@@ -31,13 +35,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Keep the release name and make it public
-        run: gh release edit v1.0.2 --title "BRIA v1.0.2" --draft=false
+        run: gh release edit v1.0.3 --title "BRIA v1.0.3" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Save the icon files on main
+        continue-on-error: true
+        run: |
+          if [ -n "$(git status --porcelain build/icon.png build/icon.icns)" ]; then
+            git config user.name "BRIA release bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add build/icon.png build/icon.icns
+            git commit -m "Add the BRIA 1.0.3 app icon files"
+            git push origin HEAD:main
+          fi
       - name: Keep the files as a workflow artifact too
         uses: actions/upload-artifact@v4
         with:
-          name: BRIA-1.0.2
+          name: BRIA-1.0.3
           path: |
             release/*.dmg
             release/*.zip
