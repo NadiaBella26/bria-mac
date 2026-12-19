@@ -7,6 +7,7 @@ const panel = require('./panel');
 const tray = require('./tray');
 const ipc = require('./ipc');
 const reminders = require('./reminders');
+const about = require('./about');
 
 app.setName('BRIA');
 
@@ -29,7 +30,7 @@ function buildMenu() {
     {
       label: 'BRIA',
       submenu: [
-        { role: 'about', label: 'About BRIA' },
+        { label: 'About BRIA', click: () => about.show() },
         { type: 'separator' },
         { label: 'Take a screenshot', accelerator: 'CommandOrControl+Shift+2', click: () => ipc.takeScreenshotFromShortcut('screen') },
         { label: 'See my screen', click: () => ipc.takeScreenshotFromShortcut('screen') },
@@ -80,7 +81,7 @@ async function boot() {
   app.setAboutPanelOptions({
     applicationName: 'BRIA',
     applicationVersion: app.getVersion(),
-    credits: 'BRIA for macOS. The same account as the web app.',
+    credits: 'BRIA for macOS. The same account as the web app.\nWhat\'s new in 1.0.5: new Christmas logo, and the new "Update me" button.',
     iconPath: iconPath(),
   });
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(iconPath());

@@ -9,6 +9,7 @@ const sysset = require('./sysset');
 const voice = require('./voice');
 const reminders = require('./reminders');
 const bridge = require('./bridge');
+const updater = require('./updater');
 
 /**
  * Every Mac action answers with a plain object that always has `ok`.
@@ -197,6 +198,10 @@ function register() {
     if (pane) shell.openExternal(pane).catch(() => {});
     return { ok: Boolean(pane) };
   });
+
+  /* Updates */
+  handle('update:check', () => updater.check());
+  handle('update:open', () => updater.open());
 
   /* Window and app */
   ipcMain.on('panel:listening', (event, listening) => {
