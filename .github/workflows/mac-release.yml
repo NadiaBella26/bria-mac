@@ -25,8 +25,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Make the BRIA icon files
         run: |
-          python3 -m pip install --quiet --user pillow
-          python3 scripts/make-icon.py
+          python3 -m venv .icon-venv
+          .icon-venv/bin/python -m pip install --quiet pillow
+          .icon-venv/bin/python scripts/make-icon.py
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - name: Build and publish the release
