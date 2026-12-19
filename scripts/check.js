@@ -38,6 +38,7 @@ for (const file of files) {
 const required = [
   'package.json',
   'build/icon.png',
+  'build/icon.icns',
   'build/entitlements.mac.plist',
   'src/main/main.js',
   'src/preload/site.js',
@@ -55,7 +56,12 @@ for (const file of required) {
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(pkg.main, 'src/main/main.js');
 assert.strictEqual(pkg.build.appId, 'site.freebuff.bria');
-assert.ok(String(pkg.build.mac.icon).startsWith('build/'));
+assert.strictEqual(pkg.build.mac.icon, 'build/icon.icns');
+assert.strictEqual(pkg.build.dmg.icon, 'build/icon.icns');
+assert.strictEqual(pkg.build.productName, 'BRIA');
+const icns = fs.readFileSync(path.join(root, 'build/icon.icns'));
+assert.strictEqual(icns.subarray(0, 4).toString('latin1'), 'icns');
+assert.strictEqual(icns.readUInt32BE(4), icns.length);
 
 const util = require(path.join(root, 'src', 'main', 'util.js'));
 
