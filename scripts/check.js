@@ -41,12 +41,17 @@ const required = [
   'build/icon.icns',
   'build/entitlements.mac.plist',
   'src/main/main.js',
+  'src/main/about.js',
+  'src/main/updater.js',
   'src/preload/site.js',
   'src/preload/panel.js',
   'src/panel/index.html',
   'src/panel/panel.js',
   'src/panel/panel.css',
   'src/panel/offline.html',
+  'src/panel/about.html',
+  'src/panel/about.js',
+  'src/panel/update-ui.js',
 ];
 
 for (const file of required) {
@@ -95,6 +100,24 @@ assert.strictEqual(
 );
 assert.strictEqual(util.wifiInterface('nothing here'), 'en0');
 
+assert.deepStrictEqual(util.parseVersion('v1.2.3'), [1, 2, 3]);
+assert.strictEqual(util.parseVersion('latest'), null);
+assert.strictEqual(util.compareVersions('1.0.5', '1.0.4'), 1);
+assert.strictEqual(util.compareVersions('v1.0.5', '1.0.5'), 0);
+assert.strictEqual(util.compareVersions('1.0.10', '1.0.9'), 1);
+assert.strictEqual(util.compareVersions('1.0.4', '1.0.5'), -1);
+assert.strictEqual(util.compareVersions('bad', '1.0.5'), 0);
+const releaseAssets = [
+  { name: 'BRIA-1.0.5-arm64.dmg' },
+  { name: 'BRIA-1.0.5.dmg' },
+  { name: 'BRIA-1.0.5-arm64.dmg.blockmap' },
+  { name: 'BRIA-1.0.5-mac.zip' },
+];
+assert.strictEqual(util.pickDmg(releaseAssets, 'arm64'), 'BRIA-1.0.5-arm64.dmg');
+assert.strictEqual(util.pickDmg(releaseAssets, 'x64'), 'BRIA-1.0.5.dmg');
+assert.strictEqual(util.pickDmg([{ name: 'BRIA-1.0.5.dmg' }], 'arm64'), '');
+assert.strictEqual(util.pickDmg([], 'x64'), '');
+
 const bridge = require(path.join(root, 'src', 'main', 'bridge.js'));
 
 // The shapes deploy 041 sends.
@@ -137,5 +160,5 @@ if (problems.length) {
 
 console.log('CHECK PASSED');
 console.log(files.length + ' JavaScript files parsed');
-console.log('helpers: 20 assertions passed');
+console.log('helpers: 31 assertions passed');
 console.log('bridge: deploy 041 fields and older fields accepted');
