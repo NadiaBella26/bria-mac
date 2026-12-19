@@ -89,6 +89,7 @@ function create() {
     minHeight: 540,
     show: false,
     title: 'BRIA',
+    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     backgroundColor: '#12101a',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
