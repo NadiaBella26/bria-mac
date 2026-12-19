@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - "v1.0.3"
+      - "v1.0.4"
 
 permissions:
   contents: write
@@ -19,11 +19,13 @@ jobs:
           node-version: "22"
       - name: Create the release first
         run: |
-          gh release view v1.0.3 >/dev/null 2>&1 || gh release create v1.0.3 --title "BRIA v1.0.3" --notes "BRIA for macOS 1.0.3." --target "${{ github.sha }}"
-          gh release edit v1.0.3 --title "BRIA v1.0.3" --draft=false
+          gh release view v1.0.4 >/dev/null 2>&1 || gh release create v1.0.4 --title "BRIA v1.0.4" --notes "BRIA for macOS 1.0.4." --target "${{ github.sha }}"
+          gh release edit v1.0.4 --title "BRIA v1.0.4" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Make the BRIA icon files
+        env:
+          BRIA_REBUILD_ICON: "1"
         run: |
           python3 -m venv .icon-venv
           .icon-venv/bin/python -m pip install --quiet pillow
@@ -36,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Keep the release name and make it public
-        run: gh release edit v1.0.3 --title "BRIA v1.0.3" --draft=false
+        run: gh release edit v1.0.4 --title "BRIA v1.0.4" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Save the icon files on main
@@ -46,13 +48,13 @@ jobs:
             git config user.name "BRIA release bot"
             git config user.email "actions@users.noreply.github.com"
             git add build/icon.png build/icon.icns
-            git commit -m "Add the BRIA 1.0.3 app icon files"
+            git commit -m "Add the BRIA 1.0.4 app icon files"
             git push origin HEAD:main
           fi
       - name: Keep the files as a workflow artifact too
         uses: actions/upload-artifact@v4
         with:
-          name: BRIA-1.0.3
+          name: BRIA-1.0.4
           path: |
             release/*.dmg
             release/*.zip

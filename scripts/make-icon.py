@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Build the BRIA app icon files (build/icon.png and build/icon.icns).
 
-The icon is a white letter B inside violet headphones on a deep violet
-rounded square with a transparent background.
+The icon is the live BRIA Christmas logo from the web app: a white letter B
+inside violet headphones with a red Santa hat and holly on a deep violet
+rounded square. The white corners are cut to a transparent background.
 
 Run on a Mac or on the GitHub Actions macOS runner:
 
-    python3 -m pip install --user pillow
-    python3 scripts/make-icon.py
+    python3 -m venv .icon-venv
+    .icon-venv/bin/python -m pip install pillow
+    .icon-venv/bin/python scripts/make-icon.py
 
 The script does nothing when build/icon.icns is already in the repo.
 Set BRIA_REBUILD_ICON=1 to force a rebuild.
@@ -25,9 +27,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 BUILD = os.path.join(ROOT, 'build')
 PNG_PATH = os.path.join(BUILD, 'icon.png')
 ICNS_PATH = os.path.join(BUILD, 'icon.icns')
-SOURCE_URL = 'https://www.codebuff.com/api/v1/generate-image/93fec681-cbee-4684-8ec1-e5df0eb37bed.jpg'
+SOURCE_URL = 'https://bria-b3fquh.freebuff.site/icons/icon-512.png'
 SIZE = 1024
-RADIUS = 205
+RADIUS = 160
 
 # ICNS chunk tags with their pixel sizes (PNG data, macOS 10.7+).
 CHUNKS = [
