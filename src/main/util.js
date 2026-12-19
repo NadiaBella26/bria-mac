@@ -113,6 +113,36 @@ function wifiInterface(output) {
   return 'en0';
 }
 
+/** Turn "v1.2.3" into [1, 2, 3]. Returns null when the tag is not a version tag. */
+function parseVersion(tag) {
+  const match = String(tag == null ? '' : tag).trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/** Compare two versions. Accepts "v1.2.3", "1.2.3" or [1, 2, 3]. Returns 1, 0 or -1. */
+function compareVersions(a, b) {
+  const left = Array.isArray(a) ? a : parseVersion(a);
+  const right = Array.isArray(b) ? b : parseVersion(b);
+  if (!left || !right) return 0;
+  for (let i = 0; i < 3; i += 1) {
+    const x = Number(left[i]) || 0;
+    const y = Number(right[i]) || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+/** Pick the DMG for this chip. Apple Silicon gets the arm64 DMG, Intel gets the plain DMG. */
+function pickDmg(assets, arch) {
+  const names = (assets || [])
+    .map((asset) => (typeof asset === 'string' ? asset : asset && asset.name))
+    .filter((name) => typeof name === 'string' && /\.dmg$/i.test(name));
+  if (arch === 'arm64') return names.find((name) => /-arm64\.dmg$/i.test(name)) || '';
+  return names.find((name) => !/-arm64\.dmg$/i.test(name)) || '';
+}
+
 module.exports = {
   cleanAppName,
   appleScriptString,
@@ -124,4 +154,7 @@ module.exports = {
   describeChange,
   reminderDelay,
   wifiInterface,
+  parseVersion,
+  compareVersions,
+  pickDmg,
 };
