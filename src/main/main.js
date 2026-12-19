@@ -1,6 +1,7 @@
 'use strict';
 
 const { app, Menu, dialog, globalShortcut, shell } = require('electron');
+const path = require('node:path');
 const site = require('./site');
 const panel = require('./panel');
 const tray = require('./tray');
@@ -17,6 +18,10 @@ if (!app.requestSingleInstanceLock()) {
     dialog.showErrorBox('BRIA could not start', String((error && error.message) || error));
     app.quit();
   });
+}
+
+function iconPath() {
+  return path.join(__dirname, '..', '..', 'build', 'icon.png');
 }
 
 function buildMenu() {
@@ -76,7 +81,9 @@ async function boot() {
     applicationName: 'BRIA',
     applicationVersion: app.getVersion(),
     credits: 'BRIA for macOS. The same account as the web app.',
+    iconPath: iconPath(),
   });
+  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(iconPath());
 
   ipc.register();
   site.create();

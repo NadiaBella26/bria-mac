@@ -27,6 +27,7 @@ function create() {
     minimizable: false,
     fullscreenable: false,
     skipTaskbar: true,
+    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     backgroundColor: '#12101a',
     hasShadow: true,
     roundedCorners: true,
@@ -46,7 +47,6 @@ function create() {
   });
   win.on('closed', () => {
     win = null;
-    listening = false;
   });
   return win;
 }
