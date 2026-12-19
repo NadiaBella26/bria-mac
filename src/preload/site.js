@@ -23,7 +23,7 @@ function appName(input) {
 contextBridge.exposeInMainWorld('briaNative', {
   isMacApp: true,
   platform: 'macos',
-  version: '1.0.4',
+  version: '1.0.5',
   ready: true,
 
   // The names deploy 041 calls.
@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld('briaNative', {
   listReminders: () => ipcRenderer.invoke('reminder:list'),
   clearReminder: (id) => ipcRenderer.invoke('reminder:clear', id),
   sendMessage: (text) => ipcRenderer.invoke('chat:send', text),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  openUpdate: () => ipcRenderer.invoke('update:open'),
   openPanel: () => ipcRenderer.invoke('chat:focus'),
 });
 
