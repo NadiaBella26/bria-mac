@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self'" />
+    <title>About BRIA</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="orb"></span>
+        <div>
+          <strong>BRIA</strong>
+          <span id="aboutVersion" class="muted">Version 1.0.5</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2>What's new in 1.0.5</h2>
+        <p class="hint">New Christmas logo, and the new "Update me" button.</p>
+      </section>
+
+      <section>
+        <h2>Updates</h2>
+        <p class="update-status" id="updateStatus">Checking for updates...</p>
+        <div class="row" id="updateRow" hidden>
+          <button type="button" id="updateMe" class="primary">Update me</button>
+        </div>
+        <p class="hint" id="updateHint"></p>
+      </section>
+    </main>
+
+    <footer>
+      <span class="muted">BRIA for macOS</span>
+      <button type="button" id="closeAbout" class="ghost">Close</button>
+    </footer>
+
+    <script src="update-ui.js"></script>
+    <script src="about.js"></script>
+  </body>
+</html>

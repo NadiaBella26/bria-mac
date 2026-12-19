@@ -173,6 +173,24 @@ input[type="range"] {
   line-height: 1.4;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.update-status {
+  margin: 8px 0 8px;
+  font-size: 12.5px;
+}
+
+.update-status.ready {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.update-status.good {
+  color: var(--good);
+}
+
 .meter {
   height: 8px;
   margin: 4px 0 2px;
