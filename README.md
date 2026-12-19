@@ -16,14 +16,31 @@ It adds the things a web page cannot do: screen pictures, control of other apps,
 | Voice | `src/main/voice.js` | Speaking with the Mac voice, listening with Whisper on this Mac |
 | Timers | `src/main/reminders.js` | Timers, alarms and reminders that ring in the background |
 | Panel | `src/panel/` | The small window from the menu bar |
+| About | `src/main/about.js`, `src/panel/about.html` | The About BRIA window, with the update check |
+| Updates | `src/main/updater.js` | Compares the app with the newest GitHub release and opens the DMG for this Mac |
 | Page bridge | `src/preload/site.js` | Puts the picture into the chat, types the spoken words, watches for her answer |
 | Agent room | `src/main/camelrun.js` | Durable sessions with the Claude Managed Agents API, on the server side only |
 
 The web app is not changed by this app. The bridge only adds `window.briaNative` inside the app.
 
+## What's new in 1.0.5
+
+- New Christmas logo.
+- The new **Update me** button.
+
+## Updates
+
+The **About** part of the app panel and the **About BRIA** window check the newest release in `NadiaBella26/bria-mac` (a release with tag `vX.Y.Z`, not a draft).
+
+- When a newer version exists, BRIA says that an update is ready and shows an **Update me** button. The button opens the newest release's DMG for this Mac chip in the browser: the arm64 DMG for Apple Silicon, or the plain DMG for Intel. Then open the file and drag BRIA to Applications.
+- When there is no newer version, BRIA says **BRIA is up to date.**
+- When the check cannot reach GitHub, BRIA says that it could not check for updates.
+
+The same two calls, `checkUpdate()` and `openUpdate()`, are also on `window.briaNative` for the page.
+
 ## Install on a Mac
 
-1. Open `BRIA-1.0.4.dmg`.
+1. Open `BRIA-1.0.5.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
@@ -115,7 +132,7 @@ There is a GitHub Actions workflow in `.github/workflows/mac-release.yml` that b
 ## Honest limits
 
 - The app is **not notarized**. The one-step "Open Anyway" is needed once. A paid Apple account fixes this.
-- **Updates are manual.** Download a new `.dmg` and drag it over the old app. Each new build may ask for permissions again.
+- **Updates are not automatic.** The **Update me** button opens the DMG download in the browser. You still open the file and drag BRIA to Applications. Each new build may ask for permissions again. The check uses the public GitHub releases API, so the repository must be public for the app to read the release list.
 - **Screen pictures** need Screen Recording. macOS gives no other way.
 - **Brightness** changes in steps, not exact percent, because macOS has no free command for an exact level.
 - **Do Not Disturb** depends on the Control Center menu of your macOS version. If the Mac says no, BRIA says so plainly.
