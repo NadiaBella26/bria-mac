@@ -10,7 +10,7 @@ const on = (channel, handler) => {
 };
 
 contextBridge.exposeInMainWorld('bria', {
-  version: '1.0.3',
+  version: '1.0.4',
 
   screenshot: (mode) => call('shot:take', mode),
   seeScreen: () => call('shot:see'),

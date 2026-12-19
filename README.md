@@ -23,7 +23,7 @@ The web app is not changed by this app. The bridge only adds `window.briaNative`
 
 ## Install on a Mac
 
-1. Open `BRIA-1.0.3.dmg`.
+1. Open `BRIA-1.0.4.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
