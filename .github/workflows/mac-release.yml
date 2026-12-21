@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - "v1.0.6"
+      - "v1.0.7"
 
 permissions:
   contents: write
@@ -19,10 +19,19 @@ jobs:
           node-version: "22"
       - name: Create the release first
         run: |
-          gh release view v1.0.6 >/dev/null 2>&1 || gh release create v1.0.6 --title "BRIA v1.0.6" --notes 'BRIA for macOS 1.0.6. What is new: the update check now works. When a new version is out, BRIA shows an "Update me" button in the app panel and in About BRIA. Tap it to get the new version.' --target "${{ github.sha }}"
-          gh release edit v1.0.6 --title "BRIA v1.0.6" --draft=false
+          gh release view v1.0.7 >/dev/null 2>&1 || gh release create v1.0.7 --title "BRIA v1.0.7" --notes 'BRIA for macOS 1.0.7. What is new: Bria has a new Christmas portrait. Her picture now shows in the app panel and in About BRIA. The BRIA app icon stays the same.' --target "${{ github.sha }}"
+          gh release edit v1.0.7 --title "BRIA v1.0.7" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Get Bria's portrait if it is not in the repo yet
+        run: |
+          FACE=assets/faces/bria-christmas-look-v1.png
+          if [ ! -f "$FACE" ]; then
+            mkdir -p assets/faces
+            curl -sL --fail "https://www.codebuff.com/api/v1/generate-image/7971a5cd-6d32-4c5e-a358-c177959701ca.jpg" -o "$FACE"
+          fi
+          test "$(md5 -q "$FACE")" = "555fcdf470a21ad8aa281b1b3a0a24a6"
+          test "$(shasum -a 256 "$FACE" | cut -d' ' -f1)" = "b6f15e2e75f39c92543a511f7b9c4e8e83cb48ff326ed4c2eadaea93c7dcbbfd"
       - name: Make the BRIA icon files
         env:
           BRIA_REBUILD_ICON: "1"
@@ -38,23 +47,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Keep the release name and make it public
-        run: gh release edit v1.0.6 --title "BRIA v1.0.6" --draft=false
+        run: gh release edit v1.0.7 --title "BRIA v1.0.7" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Save the icon files on main
+      - name: Save the icon files and Bria's portrait on main
         continue-on-error: true
         run: |
-          if [ -n "$(git status --porcelain build/icon.png build/icon.icns)" ]; then
+          if [ -n "$(git status --porcelain build/icon.png build/icon.icns assets/faces/bria-christmas-look-v1.png)" ]; then
             git config user.name "BRIA release bot"
             git config user.email "actions@users.noreply.github.com"
-            git add build/icon.png build/icon.icns
-            git commit -m "Add the BRIA 1.0.6 app icon files"
+            git add build/icon.png build/icon.icns assets/faces/bria-christmas-look-v1.png
+            git commit -m "Add the BRIA 1.0.7 app icon files and Bria's approved portrait"
             git push origin HEAD:main
           fi
       - name: Keep the files as a workflow artifact too
         uses: actions/upload-artifact@v4
         with:
-          name: BRIA-1.0.6
+          name: BRIA-1.0.7
           path: |
             release/*.dmg
             release/*.zip
