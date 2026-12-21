@@ -52,6 +52,7 @@ const required = [
   'src/panel/about.html',
   'src/panel/about.js',
   'src/panel/update-ui.js',
+  'assets/faces/bria-christmas-look-v1.png',
 ];
 
 for (const file of required) {
@@ -64,6 +65,19 @@ assert.strictEqual(pkg.build.appId, 'site.freebuff.bria');
 assert.strictEqual(pkg.build.mac.icon, 'build/icon.icns');
 assert.strictEqual(pkg.build.dmg.icon, 'build/icon.icns');
 assert.strictEqual(pkg.build.productName, 'BRIA');
+// Bria's approved portrait: the exact file, unchanged (PNG 880x1184).
+const facePath = 'assets/faces/bria-christmas-look-v1.png';
+const face = fs.readFileSync(path.join(root, facePath));
+assert.strictEqual(face.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+assert.strictEqual(face.readUInt32BE(16), 880);
+assert.strictEqual(face.readUInt32BE(20), 1184);
+assert.strictEqual(pkg.build.files.includes('assets/**/*'), true);
+for (const page of ['src/panel/index.html', 'src/panel/about.html']) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  assert.ok(html.includes('../../' + facePath), page + ' must show Bria\'s picture');
+  assert.ok(html.includes("img-src 'self'"), page + ' must allow the local picture');
+}
+
 const icns = fs.readFileSync(path.join(root, 'build/icon.icns'));
 assert.strictEqual(icns.subarray(0, 4).toString('latin1'), 'icns');
 assert.strictEqual(icns.readUInt32BE(4), icns.length);
@@ -108,14 +122,14 @@ assert.strictEqual(util.compareVersions('1.0.10', '1.0.9'), 1);
 assert.strictEqual(util.compareVersions('1.0.4', '1.0.5'), -1);
 assert.strictEqual(util.compareVersions('bad', '1.0.5'), 0);
 const releaseAssets = [
-  { name: 'BRIA-1.0.6-arm64.dmg' },
-  { name: 'BRIA-1.0.6.dmg' },
-  { name: 'BRIA-1.0.6-arm64.dmg.blockmap' },
-  { name: 'BRIA-1.0.6-mac.zip' },
+  { name: 'BRIA-1.0.7-arm64.dmg' },
+  { name: 'BRIA-1.0.7.dmg' },
+  { name: 'BRIA-1.0.7-arm64.dmg.blockmap' },
+  { name: 'BRIA-1.0.7-mac.zip' },
 ];
-assert.strictEqual(util.pickDmg(releaseAssets, 'arm64'), 'BRIA-1.0.6-arm64.dmg');
-assert.strictEqual(util.pickDmg(releaseAssets, 'x64'), 'BRIA-1.0.6.dmg');
-assert.strictEqual(util.pickDmg([{ name: 'BRIA-1.0.6.dmg' }], 'arm64'), '');
+assert.strictEqual(util.pickDmg(releaseAssets, 'arm64'), 'BRIA-1.0.7-arm64.dmg');
+assert.strictEqual(util.pickDmg(releaseAssets, 'x64'), 'BRIA-1.0.7.dmg');
+assert.strictEqual(util.pickDmg([{ name: 'BRIA-1.0.7.dmg' }], 'arm64'), '');
 assert.strictEqual(util.pickDmg([], 'x64'), '');
 
 const bridge = require(path.join(root, 'src', 'main', 'bridge.js'));

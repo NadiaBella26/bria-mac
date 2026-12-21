@@ -16,6 +16,7 @@ It adds the things a web page cannot do: screen pictures, control of other apps,
 | Voice | `src/main/voice.js` | Speaking with the Mac voice, listening with Whisper on this Mac |
 | Timers | `src/main/reminders.js` | Timers, alarms and reminders that ring in the background |
 | Panel | `src/panel/` | The small window from the menu bar |
+| Bria's picture | `assets/faces/` | The approved portrait, used unchanged in the app panel and in About BRIA. The web app shows the same file in the main window |
 | About | `src/main/about.js`, `src/panel/about.html` | The About BRIA window, with the update check |
 | Updates | `src/main/updater.js` | Compares the app with the newest GitHub release and opens the DMG for this Mac |
 | Page bridge | `src/preload/site.js` | Puts the picture into the chat, types the spoken words, watches for her answer |
@@ -23,9 +24,9 @@ It adds the things a web page cannot do: screen pictures, control of other apps,
 
 The web app is not changed by this app. The bridge only adds `window.briaNative` inside the app.
 
-## What's new in 1.0.6
+## What's new in 1.0.7
 
-The update check now works. When a new version is out, BRIA shows an **Update me** button in the app panel and in About BRIA. Tap it to get the new version.
+Bria has a new Christmas portrait. Her picture now shows in the app panel and in About BRIA. The BRIA app icon stays the same.
 
 ## Updates
 
@@ -39,7 +40,7 @@ The same two calls, `checkUpdate()` and `openUpdate()`, are also on `window.bria
 
 ## Install on a Mac
 
-1. Open `BRIA-1.0.6.dmg`.
+1. Open `BRIA-1.0.7.dmg`.
 2. Drag **BRIA** into **Applications**.
 3. Open **BRIA**.
 4. macOS blocks an app that Apple has not checked. Do this one step:
