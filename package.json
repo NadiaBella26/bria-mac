@@ -1,7 +1,7 @@
 {
   "name": "bria-mac",
   "productName": "BRIA",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "BRIA for macOS. The same account, chats, files and memory as the BRIA web app, plus the Mac things a web page cannot do.",
   "private": true,
   "license": "UNLICENSED",
@@ -31,6 +31,7 @@
     },
     "files": [
       "src/**/*",
+      "assets/**/*",
       "build/icon.png",
       "build/icon.icns",
       "package.json",
